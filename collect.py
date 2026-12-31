@@ -529,6 +529,8 @@ def tweets():
                 json={"searchTerms": ["(" + " OR ".join(terms[i:i + k]) + f") min_faves:{likes} -filter:replies since:{since}"],
                       "maxItems": CFG["x_per_chunk"], "queryType": "Top"}).json())
             posts += r if isinstance(r, list) else []
+    if not posts:  # a scraper that turns us away still answers "succeeded" with nothing in it
+        raise RuntimeError("no posts from any search: check the scraper's plan or terms")
     return [{"by": t.get("author", {}).get("userName") or t.get("author", {}).get("username"), "at": t.get("createdAt"), "text": clean(t.get("text"), 500),
              "likes": t.get("likeCount")} for t in posts if t.get("text")]
 

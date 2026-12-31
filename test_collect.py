@@ -351,4 +351,12 @@ if shutil.which("git") and shutil.which("bash"):
         assert "data/other" in files and files.count(".log") == 2, files
         s = sh("rm -rf hub; ./save.sh ok", STORE=str(t / "a"))
         assert s.returncode == 1 and s.stdout + s.stderr == "not saved\n", s
+# a post scraper that answers with nothing is reported, not taken for a quiet day
+old = (collect.requests.post, os.environ.get("APIFY_TOKEN"))
+collect.requests.post, os.environ["APIFY_TOKEN"] = (lambda *a, **k: type("R", (), {"ok": True, "json": lambda self: []})()), "x"
+try:
+    assert collect.safe("posts", collect.tweets) is None and "no posts" in collect.STATUS["posts"]
+finally:
+    collect.requests.post = old[0]
+    os.environ.pop("APIFY_TOKEN") if old[1] is None else None
 print("all checks ok")
