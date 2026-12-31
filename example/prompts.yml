@@ -1,0 +1,20 @@
+# The shape of the private questions. {words in braces} are filled in by the code.
+filing: Example question. {name} {date} {subject}
+filing_check: Example question.
+base: 'Example instructions. Themes: {themes}. '
+item: Example question.
+video_part: Example question. {start} {end}
+call: Example question. {what} {name}
+segments: Example question.
+number_repair: Example question. {figures}
+call_search: Example question. {sym} {date}
+segments_history: Example question. {sym}
+call_history: Example question. {sym} {prior}
+recording: Example question.
+recording_end: Example question.
+x_mood: Example question.
+names: Example question.
+news_brief: Example question.
+weekly: Example question.
+news_details: Example question. {names} {most}
+news_check: Example question.

@@ -1,0 +1,77 @@
+name: Read
+# Only code lives here. What is read, the questions asked and everything written stay in a private repository;
+# this public log shows no more than started, finished, failed, saved.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [feeds, us, evening, news, calls, audio, history_us, closes, fundamentals, results, results_us, annual_reports, filings, investors, probe, pages]
+        default: feeds
+# The timers are added when the trial is over.
+permissions:
+  contents: read
+concurrency:
+  group: read
+  cancel-in-progress: false
+jobs:
+  read:
+    if: ${{ !github.event.repository.private }}  # a private copy would use up paid minutes
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      STORE: ${{ github.workspace }}/store
+      DATA: trial  # becomes "data" when the trial is over
+      MODE: ${{ inputs.mode || (github.event.schedule == '20 16-21 * * *' && 'us') || (github.event.schedule == '30 2 * * 6' && 'fundamentals') || (github.event.schedule == '15 3 * * 6' && 'results') || 'feeds' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          ref: ${{ github.ref }}  # newest commit, not the one a late timer was queued on
+          persist-credentials: false
+      - name: Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Tools
+        run: pip install -q -r requirements.txt
+      - name: Self-check
+        run: python test_collect.py  # made-up companies only; the private store is not here yet
+      - name: Private store
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          repository: ${{ github.repository_owner }}/market-tracker
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: store
+          persist-credentials: false  # the key is not left on disk for the reading step
+      - name: Due
+        id: due
+        run: |
+          [ -d "store/$DATA" ] || cp -r store/data "store/$DATA"
+          if [ -n "${{ github.event.schedule }}" ] && [ "$MODE" = us ] && python us_due.py | grep -q '^skip'; then echo "nothing due"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Read, first half
+        if: env.MODE == 'evening' && steps.due.outputs.run
+        timeout-minutes: 50
+        run: ./run.sh evening_a
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_API }}
+      - name: Save, first half
+        if: ${{ !cancelled() && env.MODE == 'evening' && steps.due.outputs.run }}
+        run: ./save.sh evening_a
+        env:
+          TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+      - name: Read
+        if: ${{ !cancelled() && steps.due.outputs.run }}
+        timeout-minutes: 60
+        run: if [ "$MODE" = evening ]; then ./run.sh evening_b; else ./run.sh "$MODE"; fi
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_API }}
+      - name: Save
+        if: ${{ always() && steps.due.outputs.run }}
+        run: ./save.sh "$MODE"
+        env:
+          TOKEN: ${{ secrets.DATA_REPO_TOKEN }}

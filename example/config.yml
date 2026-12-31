@@ -1,0 +1,27 @@
+# The shape of the private config, with made-up companies.
+markets: {^AAA: Index A, ^BBB: Index B}
+watchlist: [ALPHA.NS, BETA.NS, GAMA, ZORB]
+held: [ALPHA.NS]
+follow:
+  ALPHA.NS: {n: [Alpha Widgets, Alpha], ind: [widget demand, widget tariff]}
+  BETA.NS: {n: [Beta Hotels], ind: [room rates]}
+  GAMA: {n: [Gamma Robotics, GAMA], ind: [robot arms]}
+call_docs_cap: {india_job: 30, us_job: 10}
+call_audio_cap: 20
+call_audio_cap_us_job: 8
+gemini_calls_model: example-model
+gemini_fallback_model: example-model
+themes: first theme; second theme
+news: [example query]
+rss: {Example Feed: "https://example.com/feed.xml"}
+substack: [example.com]
+podcasts: []
+youtube: []
+max_episodes_per_run: 6
+fred: {}
+x_handles: [example]
+x_actor: example~actor
+x_chunk: 5
+x_per_chunk: 40
+fund_folder: funds
+fund_files: {EXAMPLE: "https://example.com/holdings.csv"}
