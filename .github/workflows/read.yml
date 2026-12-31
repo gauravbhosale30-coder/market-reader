@@ -2,6 +2,11 @@ name: Read
 # Only code lives here. What is read, the questions asked and everything written stay in a private repository;
 # this public log shows no more than started, finished, failed, saved.
 on:
+  schedule:  # GitHub starts these hours late, so nothing may depend on the minute
+    - cron: "17 5 * * *"      # a sweep of the feeds
+    - cron: "20 16-21 * * *"  # after the US close; us_due.py lets one through
+    - cron: "30 2 * * 6"      # company numbers
+    - cron: "15 3 * * 6"      # results filings
   workflow_dispatch:
     inputs:
       mode:
@@ -11,22 +16,34 @@ on:
       folder:
         description: trial keeps a test apart from the real data
         type: choice
-        options: [trial, data]
-        default: trial
-# The timers are added when the trial is over.
+        options: [data, trial]
+        default: data
 permissions:
   contents: read
-concurrency:
-  group: read
-  cancel-in-progress: false
 jobs:
+  closed:  # US timer only, outside the queue: a timer that is too early must not push a waiting run out of it
+    if: ${{ github.event.schedule == '20 16-21 * * *' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - id: check
+        run: if STORE=. python3 us_due.py | grep '^skip'; then echo "run=false" >> "$GITHUB_OUTPUT"; fi
   read:
-    if: ${{ !github.event.repository.private }}  # a private copy would use up paid minutes
+    needs: closed
+    concurrency:
+      group: read
+      cancel-in-progress: false
+    if: ${{ !cancelled() && needs.closed.outputs.run != 'false' && !github.event.repository.private }}  # a private copy would use up paid minutes
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
       STORE: ${{ github.workspace }}/store
-      DATA: ${{ inputs.folder || 'trial' }}  # the default becomes "data" when the trial is over
+      DATA: ${{ inputs.folder || 'data' }}
       MODE: ${{ inputs.mode || (github.event.schedule == '20 16-21 * * *' && 'us') || (github.event.schedule == '30 2 * * 6' && 'fundamentals') || (github.event.schedule == '15 3 * * 6' && 'results') || 'feeds' }}
       PYTHONUNBUFFERED: "1"
     steps:
