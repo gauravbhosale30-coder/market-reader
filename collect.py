@@ -519,7 +519,7 @@ def tweets():
         posts += r.json()
     # every tracked name: US by cashtag, India by name (min likes filters spam)
     fl, k, ml = follow(), CFG.get("x_name_chunk", 6), CFG.get("x_name_min_likes", {})
-    us_t = [f"${s}" for s in fl if "." not in s]
+    us_t = [f"${s}" for s in fl if "." not in s and s not in CFG.get("x_skip", [])]
     in_t = [f'"{fl[s][0][0]}"' for s in fl if s.endswith(".NS")]
     for terms, likes in ((us_t, ml.get("us", 50)), (in_t, ml.get("in", 2))):
         for i in range(0, len(terms), k):
