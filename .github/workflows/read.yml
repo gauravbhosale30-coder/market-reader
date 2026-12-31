@@ -8,6 +8,11 @@ on:
         type: choice
         options: [feeds, us, evening, news, calls, audio, history_us, closes, fundamentals, results, results_us, annual_reports, filings, investors, probe, pages]
         default: feeds
+      folder:
+        description: trial keeps a test apart from the real data
+        type: choice
+        options: [trial, data]
+        default: trial
 # The timers are added when the trial is over.
 permissions:
   contents: read
@@ -21,7 +26,7 @@ jobs:
     timeout-minutes: 120
     env:
       STORE: ${{ github.workspace }}/store
-      DATA: trial  # becomes "data" when the trial is over
+      DATA: ${{ inputs.folder || 'trial' }}  # the default becomes "data" when the trial is over
       MODE: ${{ inputs.mode || (github.event.schedule == '20 16-21 * * *' && 'us') || (github.event.schedule == '30 2 * * 6' && 'fundamentals') || (github.event.schedule == '15 3 * * 6' && 'results') || 'feeds' }}
       PYTHONUNBUFFERED: "1"
     steps:
@@ -49,6 +54,7 @@ jobs:
       - name: Due
         id: due
         run: |
+          echo "DAY=$(TZ=Asia/Kolkata date +%F)" >> "$GITHUB_ENV"  # one date for the whole run, also past midnight
           [ -d "store/$DATA" ] || cp -r store/data "store/$DATA"
           if [ -n "${{ github.event.schedule }}" ] && [ "$MODE" = us ] && python us_due.py | grep -q '^skip'; then echo "nothing due"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - name: Read, first half

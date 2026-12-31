@@ -26,7 +26,7 @@ UA = {"User-Agent": "feed-reader/1.0"}
 BROWSER = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
            "Accept-Language": "en-US,en;q=0.9"}
 NOW = dt.datetime.now(dt.timezone.utc)
-TODAY = (NOW + dt.timedelta(hours=5, minutes=30)).date().isoformat()  # IST date
+TODAY = os.environ.get("DAY") or (NOW + dt.timedelta(hours=5, minutes=30)).date().isoformat()  # IST date; DAY = the date the run began
 GKEY = os.environ.get("GEMINI_API_KEY", "")
 GMODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 GAPI = "https://generativelanguage.googleapis.com"
