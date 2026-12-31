@@ -21,7 +21,7 @@ assert k("Board Meeting Intimation", "to consider financial results") == "schedu
 assert k("Copy of Newspaper Publication", "notice") is None
 r = mention_re(["Gamma Robotics", "GAMA"])
 assert r.search("gamma robotics rallies") and r.search("long $GAMA") and not r.search("a gama ray, GAMAX")
-h = chatter_hits([("X|@a", "Alpha Widgets wins a large order", "t", "l"), ("news|b", "widget demand rises", "t2", "l2")])
+h = chatter_hits([("podcast|a", "Alpha Widgets wins a large order", "t", "l"), ("news|b", "widget demand rises", "t2", "l2")])
 assert [x["about"] for x in h["ALPHA.NS"]] == ["company", "industry"]
 assert all(s in follow() for s in ("GAMA", "ZORB", "BETA.NS")) and follow_queries()
 try:
@@ -351,12 +351,4 @@ if shutil.which("git") and shutil.which("bash"):
         assert "data/other" in files and files.count(".log") == 2, files
         s = sh("rm -rf hub; ./save.sh ok", STORE=str(t / "a"))
         assert s.returncode == 1 and s.stdout + s.stderr == "not saved\n", s
-# a post scraper that answers with nothing is reported, not taken for a quiet day
-old = (collect.requests.post, os.environ.get("APIFY_TOKEN"))
-collect.requests.post, os.environ["APIFY_TOKEN"] = (lambda *a, **k: type("R", (), {"ok": True, "json": lambda self: []})()), "x"
-try:
-    assert collect.safe("posts", collect.tweets) is None and "no posts" in collect.STATUS["posts"]
-finally:
-    collect.requests.post = old[0]
-    os.environ.pop("APIFY_TOKEN") if old[1] is None else None
 print("all checks ok")

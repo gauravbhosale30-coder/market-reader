@@ -6,7 +6,7 @@ the language model from STORE/prompts.yml, and every result goes to STORE/data.
 feeds  : sweep news, newsletter, podcast and official feeds into data/inbox/
 india  : NSE movers, FII/DII flows, bulk/block deals, filings and calls into data/raw/
 evening: india, then a digest of everything since the last one (evening_a and evening_b are its two halves)
-us     : feeds, prices, mood gauges, X, summaries -> data/digest/<IST date>.md (on Fridays also data/weekly/)
+us     : feeds, prices, mood gauges, summaries -> data/digest/<IST date>.md (on Fridays also data/weekly/)
 news   : feeds and one news brief -> data/digest/<IST date>-news.md
 calls  : new earnings calls, results and decks; audio: new call recordings (both also run inside india and us)
 history_us: past US calls, one checked record each
@@ -499,40 +499,6 @@ def log_mood(m):
         w.writeheader()
         w.writerows(rows)
     return prev
-
-
-def tweets():
-    tok = os.environ.get("APIFY_TOKEN")
-    if not tok:
-        raise RuntimeError("APIFY_TOKEN secret not set")
-    # One run per 5-handle OR query: a single run stops around 50 posts on the free Apify plan
-    since = f"{(NOW - dt.timedelta(days=1)):%Y-%m-%d}"
-    hs = CFG["x_handles"]
-    posts = []
-    for chunk in (hs[i:i + CFG["x_chunk"]] for i in range(0, len(hs), CFG["x_chunk"])):
-        r = requests.post(f"https://api.apify.com/v2/acts/{CFG['x_actor']}/run-sync-get-dataset-items",
-                          headers={"Authorization": f"Bearer {tok}"}, timeout=300,
-                          json={"searchTerms": ["(" + " OR ".join(f"from:{h}" for h in chunk) + f") -filter:replies since:{since}"],
-                                "maxItems": CFG["x_per_chunk"], "queryType": "Latest"})
-        if not r.ok:  # Apify puts the reason (credit, input) in the body
-            raise RuntimeError(f"Apify {r.status_code}: {r.text[:160]}")
-        posts += r.json()
-    # every tracked name: US by cashtag, India by name (min likes filters spam)
-    fl, k, ml = follow(), CFG.get("x_name_chunk", 6), CFG.get("x_name_min_likes", {})
-    us_t = [f"${s}" for s in fl if "." not in s and s not in CFG.get("x_skip", [])]
-    in_t = [f'"{fl[s][0][0]}"' for s in fl if s.endswith(".NS")]
-    for terms, likes in ((us_t, ml.get("us", 50)), (in_t, ml.get("in", 2))):
-        for i in range(0, len(terms), k):
-            r = safe(f"X names {terms[i]}", lambda: requests.post(
-                f"https://api.apify.com/v2/acts/{CFG['x_actor']}/run-sync-get-dataset-items",
-                headers={"Authorization": f"Bearer {tok}"}, timeout=300,
-                json={"searchTerms": ["(" + " OR ".join(terms[i:i + k]) + f") min_faves:{likes} -filter:replies since:{since}"],
-                      "maxItems": CFG["x_per_chunk"], "queryType": "Top"}).json())
-            posts += r if isinstance(r, list) else []
-    if not posts:  # a scraper that turns us away still answers "succeeded" with nothing in it
-        raise RuntimeError("no posts from any search: check the scraper's plan or terms")
-    return [{"by": t.get("author", {}).get("userName") or t.get("author", {}).get("username"), "at": t.get("createdAt"), "text": clean(t.get("text"), 500),
-             "likes": t.get("likeCount")} for t in posts if t.get("text")]
 
 
 def fund_trades():
@@ -1294,13 +1260,12 @@ def us():
     mv = safe("US movers", us_movers)
     m = mood(mk)
     prev = log_mood(m)
-    tw = safe("X posts (Apify)", tweets) or []
     fund_tr = safe("fund holdings diff", fund_trades) or []
     safe("Investor stock prices", investor_prices)
     safe("call recordings", call_audio, CFG.get("call_audio_cap_us_job", 8))
     call_md = safe("earnings calls", calls, CFG.get("call_docs_cap", {}).get("us_job", 10)) or "## Earnings calls, results and decks (followed companies)\n_failed this run_"
     archive(D / "raw" / f"{TODAY}{SLOT}-us.json")
-    jsave(D / "raw" / f"{TODAY}{SLOT}-us.json", {"markets": mk, "movers": mv, "mood": m, "tweets": tw})
+    jsave(D / "raw" / f"{TODAY}{SLOT}-us.json", {"markets": mk, "movers": mv, "mood": m})
     ind = sorted((D / "raw").glob("*-india.json"))
     ind = jload(ind[-1], {}) if ind else {}
 
@@ -1332,10 +1297,9 @@ def us():
                 time.sleep(30 if it["kind"] != "substack" else 12)  # keep under the free tier's per-minute limits
     jsave(D / "summaries.json", dict(list(done.items())[-1500:]))
     brief, short = news_brief(items)
-    xmood = safe("X mood (Gemini)", gem, [{"text": base("x_mood") + "\n\n" + "\n".join(f'@{t["by"]}: {t["text"]}' for t in tw)}]) if tw else None
 
     docs = [(f'{i["kind"]}|{i["source"]}', f'{i["title"]}. {i["summary"]} {i.get("content") or ""}', i["title"], i["link"]) for i in items]
-    docs += [(f"X|@{t['by']}", t["text"], t["text"], f"https://x.com/{t['by']}") for t in tw] + said
+    docs += said
     hits = safe("tracked-name matching", chatter_hits, docs) or {}
     link = lambda u: "" if "news.google." in (u or "") else f"({u})"  # Google News redirect URLs cost ~150 tokens each
     hit_txt = "\n\n".join(f"### {sym} ({', '.join(follow()[sym][0])})\n" + "\n".join(
@@ -1366,7 +1330,7 @@ def us():
           "## India flows (NSE FII/DII, Rs cr)", table(nse_d.get("fii_dii", []), ["category", "date", "buyValue", "sellValue", "netValue"]),
           "## India bulk and block deals", table(deals, ["type", "symbol", "clientName", "buySell", "qty", "watp"]),
           "## Mood gauges", table(mood_rows, ["gauge", "now", "prior"]),
-          "## News, policy, filings", brief, "## X mood and investor views", xmood or "_no X data_",
+          "## News, policy, filings", brief,
           "## Fund trades (daily holdings change)", table(fund_tr[:40], ["fund", "ticker", "action", "shares_chg", "chg%"]),
           "## Sources that failed this run", "\n".join(f"- {k}: {v}" for k, v in bad.items()) or "all ok",
           "## New posts and episodes", "\n\n".join(summaries) or "_nothing new_"]
@@ -1395,7 +1359,7 @@ def news_brief(items):
 
 def news():
     """News-only refresh Feeds sweep, then one Gemini call sorts the news since
-    the last digest into data/digest/<date>-news.md. Nothing else: no prices, X, podcasts or calls, and the
+    the last digest into data/digest/<date>-news.md. Nothing else: no prices, podcasts or calls, and the
     digest window is left alone, so the next full run still covers every item."""
     feeds()
     last = jload(D / "state.json", {}).get("last_digest", (NOW - dt.timedelta(days=1)).isoformat())
@@ -2025,9 +1989,7 @@ def annual_reports():
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "feeds"
-    xtest = lambda: print(__import__("collections").Counter(t["by"] for t in safe("X posts (Apify)", tweets) or []),
-                          len(safe("fund holdings diff", fund_trades) or []))  # test these two alone
-    {"feeds": feeds, "india": india, "us": us, "weekly": weekly, "x": xtest, "fundamentals": fundamentals, "results": results, "annual_reports": annual_reports, "filings": filings, "results_us": results_us, "calls": lambda: print(calls(CFG.get("call_docs_cap", {}).get("india_job", 30))),
+    {"feeds": feeds, "india": india, "us": us, "weekly": weekly, "fundamentals": fundamentals, "results": results, "annual_reports": annual_reports, "filings": filings, "results_us": results_us, "calls": lambda: print(calls(CFG.get("call_docs_cap", {}).get("india_job", 30))),
      "gtest": gtest, "fooltest": fooltest, "history_us": history_us, "probe": probe, "pages": lambda: print(len(new_pages())), "closes": closes, "investors": lambda: print(len(safe("Investor stock prices", investor_prices) or {})), "evening": evening, "evening_a": evening_a, "evening_b": evening_b, "news": news,
      "audio": lambda: print(json.dumps(call_audio(), indent=1)[:3000])}[mode]()
     if mode in ("us", "evening", "evening_b", "news"):  # after the digest is written, so a failure here cannot hold it up

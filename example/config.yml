@@ -19,9 +19,5 @@ podcasts: []
 youtube: []
 max_episodes_per_run: 6
 fred: {}
-x_handles: [example]
-x_actor: example~actor
-x_chunk: 5
-x_per_chunk: 40
 fund_folder: funds
 fund_files: {EXAMPLE: "https://example.com/holdings.csv"}

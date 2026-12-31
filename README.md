@@ -7,4 +7,4 @@ separate private repository. This repository holds code only: no list of what is
 - `run.sh` sends all output to a log file in the store. `save.sh` commits the store.
 - `python test_collect.py` checks the code with made-up data and needs no keys.
 
-Keys, as repository secrets: `GEMINI_API_KEY`, `APIFY_API`, and `DATA_REPO_TOKEN` (a fine-grained token for the private repository alone, Contents read and write, with an end date).
+Keys, as repository secrets: `GEMINI_API_KEY` and `DATA_REPO_TOKEN` (a fine-grained token for the private repository alone, Contents read and write, with an end date).

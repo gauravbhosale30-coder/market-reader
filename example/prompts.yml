@@ -12,7 +12,6 @@ segments_history: Example question. {sym}
 call_history: Example question. {sym} {prior}
 recording: Example question.
 recording_end: Example question.
-x_mood: Example question.
 names: Example question.
 news_brief: Example question.
 weekly: Example question.
