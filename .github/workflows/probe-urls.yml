@@ -12,8 +12,11 @@ jobs:
           B="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
           curl -sS -L -m 60 -A "$B" https://www.rbi.org.in/main-5PW5XNDD.js -o /tmp/m
           for c in $(grep -o -E 'chunk-[A-Z0-9]+\.js' /tmp/m | sort -u); do curl -sS -m 60 -A "$B" "https://www.rbi.org.in/$c" -o "/tmp/$c" || true; done
-          ls /tmp/chunk-*.js | wc -l
           cat /tmp/m /tmp/chunk-*.js > /tmp/all
-          echo "RSS STRINGS:"; grep -o -E '.{0,80}(rss|Rss|RSS)[^;]{0,160}' /tmp/all | sort -u | head -30
-          echo "URLS:"; grep -o -E '"(https?:)?//[^" ]{4,140}"|`(https?:)?//[^` ]{4,140}`' /tmp/all | sort -u | head -40
-          echo "API PATHS:"; grep -o -E '"/[a-zA-Z0-9_./-]*(api|Api|API)[a-zA-Z0-9_./?=-]*"' /tmp/all | sort -u | head -40
+          echo "LISTING CODE:"; grep -o -E '.{0,300}listing/items.{0,300}' /tmp/all | head -3
+          echo "ROUTES:"; grep -o -E 'path:"[^"]{1,60}"' /tmp/all | sort -u | head -60
+          for a in layout homepage "listing/filters" "listing/items"; do
+            echo "API $a -> $(curl -sS -m 60 -A "$B" -H 'Accept: application/json' -o /tmp/a -w '%{http_code} %{content_type}' "https://www.rbi.org.in/api/v1/$a")"
+            head -c 600 /tmp/a; echo
+            grep -o -i -E '"[^"]{0,80}(rss|press)[^"]{0,80}"' /tmp/a | sort -u | head -15
+          done
