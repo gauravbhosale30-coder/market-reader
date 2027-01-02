@@ -1,0 +1,22 @@
+name: Probe source addresses (one-off)
+# Temporary check of public source addresses; prints status codes only. Remove after use.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          B="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
+          t() { curl -sS -L -m 60 -A "$2" -o /tmp/b -w "%{http_code} %{content_type} %{time_total}s %{url_effective}" "$1" 2>&1; echo " | $(head -c 160 /tmp/b | tr -d '\n\r')"; }
+          for u in https://www.rbi.org.in/pressreleases_rss.xml https://rbi.org.in/pressreleases_rss.xml https://website.rbi.org.in/pressreleases_rss.xml https://www.rbi.org.in/notifications_rss.xml https://website.rbi.org.in/web/rbi/rss https://website.rbi.org.in/web/rbi/rss-feeds; do echo "RBI $u -> $(t $u "$B")"; done
+          for p in https://www.rbi.org.in/ https://website.rbi.org.in/ https://website.rbi.org.in/web/rbi/press-releases; do
+            curl -sS -L -m 60 -A "$B" "$p" -o /tmp/p || true
+            echo "LINKS $p:"; grep -o -i 'href="[^"]*\(rss\|feed\)[^"]*"' /tmp/p | sort -u | head -20
+          done
+          for s in BAMLH0A0HYM2 T10Y2Y; do
+            echo "FRED $s ua -> $(t "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$s" feed-reader/1.0)"
+            echo "FRED $s browser -> $(t "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$s" "$B")"
+          done
